@@ -76,7 +76,7 @@ RUNS = [
     },
     {
         "date": "2026-02-02T10:30:00+00:00",
-        "global_score": 78, "risk_level": "HIGH",
+        "global_score": 74, "risk_level": "HIGH",
         "people": 85, "technology": 68, "processes": 84, "digital_footprint": 76,
         "targets": [
             {"name": "James Harrington", "role": "CEO", "risk_level": "MAX",
@@ -136,7 +136,7 @@ RUNS = [
     },
     {
         "date": "2026-04-10T11:00:00+00:00",
-        "global_score": 58, "risk_level": "MEDIUM",
+        "global_score": 49, "risk_level": "MEDIUM",
         "people": 71, "technology": 48, "processes": 54, "digital_footprint": 60,
         "targets": [
             {"name": "James Harrington", "role": "CEO", "risk_level": "MEDIUM",
@@ -153,7 +153,7 @@ RUNS = [
     },
     {
         "date": "2026-05-01T08:30:00+00:00",
-        "global_score": 49, "risk_level": "MEDIUM",
+        "global_score": 45, "risk_level": "MEDIUM",
         "people": 66, "technology": 42, "processes": 45, "digital_footprint": 52,
         "targets": [
             {"name": "James Harrington", "role": "CEO", "risk_level": "MEDIUM",

@@ -22,6 +22,7 @@ from cache import cache_manager, hash_request
 from chat import stream_chat_response
 from mitre_tactics import TACTICS_ORDERED, infer_tactic
 from tasks import TaskEmitter, CancelledError
+from scoring import score
 
 
 @asynccontextmanager
@@ -56,7 +57,7 @@ async def health_check():
     if health["ollama_connected"]:
         try:
             async with _httpx.AsyncClient() as c:
-                r = await c.get(f"{os.getenv('OLLAMA_HOST', 'http://localhost:11434')}/api/tags", timeout=5.0)
+                r = await c.get(f"{OLLAMA_URL}/api/tags", timeout=5.0)
                 if r.status_code == 200:
                     installed_models = [m["name"] for m in r.json().get("models", [])]
         except Exception:
@@ -75,6 +76,12 @@ async def health_check():
         chat_model_available=chat_model_available,
         installed_models=installed_models,
     )
+
+
+@app.post("/api/score")
+async def score_route(request: AnalysisRequest):
+    """Rule-engine score only, no LLM: used by the what-if toggles."""
+    return score(request)
 
 
 @app.post("/api/analyze", response_model=AnalysisResponse)
