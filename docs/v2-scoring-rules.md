@@ -94,11 +94,11 @@ In the breakdown, the gap gets its own line: "MFA not on all employees". That ti
 |---|---|
 | People | 30 + 15 + 24 + 20 + 6 + 5 = **100** |
 | Technology | 32 + 10 + 15 + 15 + 8 + 7 + 5 = **92** |
-| Processes | 15 + 25 + 25 + 20 + 10 = **95** |
+| Processes | 15 + 25 + 0 + 20 + 10 = **70** (the API keys in the demo file sit in the onboarding note, which the form stores only as yes/no) |
 | Digital footprint | 10 + 5 + 10 + 10 + 20 + 0 + 20 = **75** |
-| **Global** | 0.3·100 + 0.25·92 + 0.2·95 + 0.25·75 = **91, CRITICAL** |
+| **Global** | 0.3·100 + 0.25·92 + 0.2·70 + 0.25·75 = **86, CRITICAL** |
 
-With MFA (all employees) + training + secret cleanup set to Yes: People 63, Technology 64, Processes 76, Footprint 56, so **Global 64, HIGH**.
+With MFA (all employees) + training + secret cleanup set to Yes: People 63, Technology 64, Processes 56, Footprint 56, so **Global 60, HIGH**.
 That's the "before/after" story for the demo.
 
 ## Implementation outline (after review)

@@ -1,4 +1,4 @@
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 # ── Form input models ──────────────────────────────────────────────────────────
 
@@ -41,6 +41,17 @@ class DigitalFootprintData(BaseModel):
     other_exposure: str = ""
 
 
+class ControlsData(BaseModel):
+    # each answer: "yes" | "unsure" | "no"; default "unsure" so v1 profiles still load
+    mfa: str = "unsure"
+    mfa_scope: list[str] = []         # "all" | "admin" | "remote" | "executives"
+    training: str = "unsure"
+    email_auth: str = "unsure"
+    payment_verification: str = "unsure"
+    secret_cleanup: str = "unsure"
+    info_policy: str = "unsure"
+
+
 class AnalysisRequest(BaseModel):
     company_name: str
     authorized: bool                  # consent checkbox - must be True
@@ -48,6 +59,7 @@ class AnalysisRequest(BaseModel):
     technology: TechData
     processes: ProcessData
     digital_footprint: DigitalFootprintData
+    controls: ControlsData = Field(default_factory=ControlsData)
 
 
 # ── LLM output models ─────────────────────────────────────────────────────────
@@ -92,6 +104,7 @@ class AnalysisResult(BaseModel):
     attack_scenarios: list[AttackScenario]
     recommendations: list[Recommendation]
     executive_summary: str
+    score_breakdown: list[dict] = []  # v2: rule lines from scoring.py; empty on v1 results
 
 
 class ComparisonInsight(BaseModel):
