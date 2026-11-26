@@ -16,7 +16,7 @@ from database import (
     delete_draft, get_latest_draft_for_company,
 )
 from llm import run_analysis, check_ollama_health, stream_analysis, test_model_inference, generate_comparison_insight, stream_playbook, get_active_model, set_active_model, PRIMARY_MODEL, CHAT_MODEL, OLLAMA_URL
-from models import AnalysisRequest, AnalysisResponse, AnalysisResult, AnalysisSummary, HealthResponse, ComparisonInsight, ProfileSaveRequest, ProfileResponse, PlaybookRequest, CacheStatsResponse, CacheClearResponse, ChatRequest, ChatMessage, ChatHistoryResponse,     DraftSaveRequest, DraftResponse, DraftListItem
+from models import ControlsData, AnalysisRequest, AnalysisResponse, AnalysisResult, AnalysisSummary, HealthResponse, ComparisonInsight, ProfileSaveRequest, ProfileResponse, PlaybookRequest, CacheStatsResponse, CacheClearResponse, ChatRequest, ChatMessage, ChatHistoryResponse,     DraftSaveRequest, DraftResponse, DraftListItem
 from pdf_generator import generate_pdf, PDF_AVAILABLE
 from cache import cache_manager, hash_request
 from chat import stream_chat_response
@@ -78,10 +78,19 @@ async def health_check():
     )
 
 
-@app.post("/api/score")
-async def score_route(request: AnalysisRequest):
-    """Rule-engine score only, no LLM: used by the what-if toggles."""
-    return score(request)
+@app.post("/api/analyses/{analysis_id}/score")
+async def what_if_score(analysis_id: str, controls: ControlsData | None = None):
+    """Re-score a saved analysis with other controls (what-if toggles). No LLM call.
+
+    Without a body, scores the controls the form was submitted with.
+    """
+    data = await get_analysis(analysis_id)
+    if not data:
+        raise HTTPException(status_code=404, detail="Analysis not found")
+    request = AnalysisRequest(**data["form_data"])
+    if controls is not None:
+        request.controls = controls
+    return {**score(request), "controls": request.controls.model_dump()}
 
 
 @app.post("/api/analyze", response_model=AnalysisResponse)

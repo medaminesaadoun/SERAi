@@ -112,6 +112,23 @@ def test_llm_scores_are_overridden_and_prompt_has_them():
     assert result.attack_scenarios[0].mitre_tactic  # tactic backfill still runs
 
 
+def test_what_if_endpoint(tmp_path=None):
+    import asyncio, tempfile
+    from pathlib import Path
+    from fastapi.testclient import TestClient
+    import database, main
+    database.DB_PATH = Path(tmp_path or tempfile.mkdtemp()) / "test.db"
+    asyncio.run(database.init_db())
+    aid = asyncio.run(database.save_analysis(company_name="TunPay", form_data=TUNPAY, analysis_result={}))
+    c = TestClient(main.app)
+    base = c.post(f"/api/analyses/{aid}/score").json()  # no body: stored controls (v1 form = all unsure)
+    assert base["global_score"] == 86 and base["controls"]["mfa"] == "unsure"
+    what_if = c.post(f"/api/analyses/{aid}/score",
+                     json={"mfa": "yes", "mfa_scope": ["all"], "training": "yes", "secret_cleanup": "yes"}).json()
+    assert (what_if["global_score"], what_if["risk_level"]) == (60, "HIGH")
+    assert c.post("/api/analyses/nope/score").status_code == 404
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

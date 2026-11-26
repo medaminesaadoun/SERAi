@@ -101,8 +101,13 @@ In the breakdown, the gap gets its own line: "MFA not on all employees". That ti
 With MFA (all employees) + training + secret cleanup set to Yes: People 63, Technology 64, Processes 56, Footprint 56, so **Global 60, HIGH**.
 That's the "before/after" story for the demo.
 
-## Implementation outline (after review)
-- `backend/scoring.py`: the pure function `score(request) -> (scores, breakdown)`, plus tests.
-- `models.py`: add a `ControlsData` section to `AnalysisRequest` (all `False` by default) and `score_breakdown` to the result.
-- `llm.py`: compute scores first, put them in the prompt as fixed values, and overwrite whatever the LLM returns.
-- Frontend: a controls step in the form, a breakdown panel on the Dashboard, and live what-if toggles that call the same rules. The rules get ported to JS so the toggles work offline and in demo mode.
+## Where it lives
+- `backend/scoring.py`: `score(request)` returns the scores plus `score_breakdown`. Tests are in `backend/test_scoring.py`.
+- `models.py`: `ControlsData` (every answer defaults to "unsure") on `AnalysisRequest`, and `score_breakdown` on `AnalysisResult`.
+- `llm.py`: the prompt gets the fixed scores and the breakdown, and `_finalize()` overwrites any scores the LLM returns.
+- `POST /api/analyses/{id}/score`: re-scores a saved analysis with other controls (no LLM). The DEF what-if tile uses it.
+- Frontend:
+  - the "Contrôles" form step (`sections/ControlsSection.jsx`)
+  - a "Why this score" tile in both modes
+  - the what-if tile in DEF mode only
+  - The rules exist only in Python; the toggles need the backend running, so they're not available in demo mode.

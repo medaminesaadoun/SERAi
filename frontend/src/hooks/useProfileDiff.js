@@ -29,7 +29,7 @@ export function useProfileDiff(baseline, current) {
       }
     }
 
-    const sections = ['people', 'technology', 'processes', 'digital_footprint']
+    const sections = ['people', 'technology', 'processes', 'digital_footprint', 'controls']
     const changedBySection = {}
     for (const section of sections) {
       changedBySection[section] = [...changedFields].filter(k => k.startsWith(section + '.')).length

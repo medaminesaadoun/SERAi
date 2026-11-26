@@ -7,6 +7,7 @@ import PeopleSection from './sections/PeopleSection'
 import TechSection from './sections/TechSection'
 import ProcessSection from './sections/ProcessSection'
 import DigitalFootprintSection from './sections/DigitalFootprintSection'
+import ControlsSection, { defaultControls } from './sections/ControlsSection'
 import { ConsentTooltip } from './OnboardingTooltip'
 import { useToast } from '../context/ToastContext'
 import AuthorizationModal from './AuthorizationModal'
@@ -21,9 +22,10 @@ const STEPS = [
   { id: 1, label: 'Technologie',         sublabel: 'Tech stack & services'   },
   { id: 2, label: 'Processus',           sublabel: 'Internal workflows'       },
   { id: 3, label: 'Empreinte Digitale',  sublabel: 'Digital footprint'        },
+  { id: 4, label: 'Contrôles',           sublabel: 'Existing defences'        },
 ]
 
-const SectionComponents = [PeopleSection, TechSection, ProcessSection, DigitalFootprintSection]
+const SectionComponents = [PeopleSection, TechSection, ProcessSection, DigitalFootprintSection, ControlsSection]
 
 const defaultPeople          = { employees: [], org_chart_exposed: false, org_chart_details: '', total_employees_approx: '' }
 const defaultTech            = { public_tech_stack: '', job_posting_tools: '', exposed_services: '', cloud_providers: '', frameworks_visible: '' }
@@ -41,6 +43,7 @@ export default function FormStepper({ onComplete }) {
   const [technology, setTechnology]     = useState(defaultTech)
   const [processes, setProcesses]       = useState(defaultProcesses)
   const [digitalFootprint, setDigital]  = useState(defaultDigitalFootprint)
+  const [controls, setControls]         = useState(defaultControls)
 
   const [loading, setLoading]             = useState(false)
   const [streamEvent, setStreamEvent]     = useState(null)
@@ -61,10 +64,10 @@ export default function FormStepper({ onComplete }) {
   const [profileBaseline, setProfileBaseline] = useState(null)
   const [profilesOpen, setProfilesOpen]       = useState(false)
 
-  const currentFormState = { company_name: companyName, people, technology, processes, digital_footprint: digitalFootprint }
+  const currentFormState = { company_name: companyName, people, technology, processes, digital_footprint: digitalFootprint, controls }
   const { changedFields, changedBySection, totalChanges } = useProfileDiff(profileBaseline, currentFormState)
 
-  const SECTION_KEYS = ['people', 'technology', 'processes', 'digital_footprint']
+  const SECTION_KEYS = ['people', 'technology', 'processes', 'digital_footprint', 'controls']
 
   useEffect(() => {
     const base = import.meta.env.DEV ? 'http://localhost:8000' : ''
@@ -86,6 +89,7 @@ export default function FormStepper({ onComplete }) {
     { data: technology,      setData: setTechnology },
     { data: processes,       setData: setProcesses },
     { data: digitalFootprint,setData: setDigital },
+    { data: controls,        setData: setControls },
   ]
 
   function loadProfile(profile) {
@@ -95,9 +99,11 @@ export default function FormStepper({ onComplete }) {
     setTechnology(fd.technology || defaultTech)
     setProcesses(fd.processes || defaultProcesses)
     setDigital(fd.digital_footprint || defaultDigitalFootprint)
+    setControls(fd.controls || defaultControls)
     setActiveProfileId(profile.id)
     setProfileName(fd.company_name || profile.name)
-    setProfileBaseline({ ...fd })
+    // v1 profiles have no controls; baseline them as defaults so loading isn't counted as 7 edits
+    setProfileBaseline({ ...fd, controls: fd.controls || defaultControls })
     setProfilesOpen(false)
     setStep(0)
     prevStep.current = 0
@@ -107,7 +113,7 @@ export default function FormStepper({ onComplete }) {
   async function saveProfile() {
     if (!companyName.trim()) { toast.warning('Enter a company name before saving.'); return }
     const base = import.meta.env.DEV ? 'http://localhost:8000' : ''
-    const fd = { company_name: companyName, people, technology, processes, digital_footprint: digitalFootprint }
+    const fd = { company_name: companyName, people, technology, processes, digital_footprint: digitalFootprint, controls }
     try {
       let res
       if (activeProfileId) {
@@ -136,6 +142,7 @@ export default function FormStepper({ onComplete }) {
     setTechnology(p.technology)
     setProcesses(p.processes)
     setDigital(p.digital_footprint)
+    setControls(defaultControls)
     setStep(0)
     prevStep.current = 0
   }
@@ -186,6 +193,7 @@ export default function FormStepper({ onComplete }) {
           technology,
           processes,
           digital_footprint: digitalFootprint,
+          controls,
         }),
         signal: controller.signal,
       })
@@ -357,7 +365,7 @@ export default function FormStepper({ onComplete }) {
     setCancelledStubId(null)
   }, [])
 
-  const isSubmitStep = step === 4
+  const isSubmitStep = step === STEPS.length
 
   if (loading) return (
     <>
@@ -621,7 +629,7 @@ export default function FormStepper({ onComplete }) {
           {/* Navigation */}
           <div className="flex justify-between items-center fade-in-up" style={{ animationDelay: '0.15s' }}>
             <button
-              onClick={() => isSubmitStep ? goTo(3) : goTo(step - 1)}
+              onClick={() => isSubmitStep ? goTo(STEPS.length - 1) : goTo(step - 1)}
               disabled={step === 0 && !isSubmitStep}
               className="serai-btn-secondary disabled:opacity-30 disabled:cursor-not-allowed"
             >
@@ -631,7 +639,7 @@ export default function FormStepper({ onComplete }) {
             {!isSubmitStep ? (
               <div className="flex items-center gap-3">
                 <span className="font-mono text-xs text-neutral-600">{step + 1} / {STEPS.length}</span>
-                <button onClick={() => goTo(step < STEPS.length - 1 ? step + 1 : 4)} className="serai-btn-primary">
+                <button onClick={() => goTo(step < STEPS.length - 1 ? step + 1 : STEPS.length)} className="serai-btn-primary">
                   {step === STEPS.length - 1 ? 'Review →' : 'Next →'}
                 </button>
               </div>

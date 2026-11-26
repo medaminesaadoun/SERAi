@@ -8,6 +8,7 @@ import CacheBadge from './CacheBadge'
 import ChatPanel from './ChatPanel'
 import ChatLauncher from './ChatLauncher'
 import KillChainDiagram from './killchain/KillChainDiagram'
+import { ControlsFields } from './sections/ControlsSection'
 
 const RISK_COLORS = {
   LOW:      { text: 'text-green-400',  bg: 'bg-green-500/10',  border: 'border-green-500/30',  hex: '#22c55e' },
@@ -247,6 +248,109 @@ function RecSwimlane({ recommendations }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+/* ── Score breakdown: why the score is what it is (both modes) ── */
+const DIM_LABELS = { people: 'People', technology: 'Technology', processes: 'Processes', digital_footprint: 'Digital Footprint' }
+const LINE_STYLE = {
+  exposure: { sign: b => `+${b.value}`, color: '#ef4444' },
+  control:  { sign: b => `${b.value}%`, color: '#22c55e' },
+  gap:      { sign: () => '!',          color: '#eab308' },
+}
+
+function ScoreBreakdown({ breakdown }) {
+  const unknowns = breakdown.filter(b => b.kind === 'unknown')
+  return (
+    <>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {Object.entries(DIM_LABELS).map(([dim, label]) => (
+          <div key={dim}>
+            <div className="font-mono text-xs uppercase tracking-widest text-neutral-500 mb-2">{label}</div>
+            <ul className="space-y-1">
+              {breakdown.filter(b => b.dimension === dim).map((b, i) => {
+                const s = LINE_STYLE[b.kind]
+                return (
+                  <li key={i} className="flex gap-2 text-xs text-neutral-400">
+                    <span className="font-mono font-bold w-10 shrink-0 text-right" style={{ color: s.color }}>{s.sign(b)}</span>
+                    <span>{b.label}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      {unknowns.length > 0 && (
+        <div className="mt-4 pt-3 text-xs text-neutral-500" style={{ borderTop: '1px solid rgb(var(--color-border) / 0.4)' }}>
+          <span className="font-mono text-yellow-400 mr-2">? To verify:</span>
+          {unknowns.map(b => b.label.replace(' status unknown, verify', '')).join(' · ')}
+        </div>
+      )}
+    </>
+  )
+}
+
+/* ── What-if: re-score with other controls, no LLM (DEF mode) ── */
+function WhatIfTile({ analysisId }) {
+  const [controls, setControls] = useState(null)
+  const [base, setBase]         = useState(null)
+  const [current, setCurrent]   = useState(null)
+  const [error, setError]       = useState(false)
+
+  function post(body) {
+    const apiBase = import.meta.env.DEV ? 'http://localhost:8000' : ''
+    return fetch(`${apiBase}/api/analyses/${analysisId}/score`, {
+      method: 'POST',
+      headers: body ? { 'Content-Type': 'application/json' } : undefined,
+      body: body ? JSON.stringify(body) : undefined,
+    }).then(r => { if (!r.ok) throw new Error(r.status); return r.json() })
+  }
+
+  useEffect(() => {
+    post().then(d => { setBase(d); setCurrent(d); setControls(d.controls) }).catch(() => setError(true))
+  }, [analysisId])
+
+  useEffect(() => {
+    if (!controls || !base) return
+    let stale = false  // ignore out-of-order replies when toggling fast
+    post(controls).then(d => { if (!stale) setCurrent(d) }).catch(() => setError(true))
+    return () => { stale = true }
+  }, [controls])
+
+  if (error) return <p className="text-xs text-neutral-500">What-if needs a saved analysis and the backend running (not available in demo mode).</p>
+  if (!current) return <p className="font-mono text-xs text-neutral-600">Loading…</p>
+
+  const delta = current.global_score - base.global_score
+  const color = RISK_COLORS[current.risk_level]?.hex
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="lg:col-span-7">
+        <ControlsFields compact data={controls} setData={setControls} />
+      </div>
+      <div className="lg:col-span-5 space-y-4">
+        <div className="flex items-end gap-3">
+          <span className="font-mono text-2xl text-neutral-500 tabular-nums">{base.global_score}</span>
+          <span className="text-neutral-600 pb-1">→</span>
+          <span className="font-mono text-4xl font-bold tabular-nums" style={{ color }}>{current.global_score}</span>
+          <span className="font-mono text-xs font-bold pb-1.5" style={{ color }}>{current.risk_level}</span>
+          {delta !== 0 && (
+            <span className={`font-mono text-sm font-bold px-2 py-0.5 rounded mb-1 ${delta < 0 ? 'text-green-400 bg-green-500/10' : 'text-red-400 bg-red-500/10'}`}>
+              {delta > 0 ? '+' : ''}{delta} pts
+            </span>
+          )}
+        </div>
+        <div className="space-y-2.5">
+          {Object.entries(DIM_LABELS).map(([dim, label]) => (
+            <AnimatedBar key={`${dim}-${current.dimension_scores[dim]}`} label={label} value={current.dimension_scores[dim]} delay="0s" />
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-3">
+          <span className="font-mono text-xs text-neutral-600">Rule-engine score · instant, no LLM</span>
+          <button type="button" onClick={() => setControls(base.controls)} className="serai-btn-secondary text-xs">Reset</button>
+        </div>
+      </div>
     </div>
   )
 }
@@ -580,6 +684,14 @@ export default function Dashboard({ analysis, onNewAnalysis }) {
           </div>
         </div>
 
+        {/* ── Tile 3b: Why this score (v2 rule engine; absent on older analyses) ── */}
+        {result.score_breakdown?.length > 0 && (
+          <div className="md:col-span-12 serai-card p-5 fade-in-up" style={{ animationDelay: '0.12s' }}>
+            <TileHeader label="Why This Score" prefix="// 03b" />
+            <ScoreBreakdown breakdown={result.score_breakdown} />
+          </div>
+        )}
+
         {/* ── Tile 4: Priority Targets ── */}
         <div className="md:col-span-12 serai-card p-5 fade-in-up"
              style={{ animationDelay: '0.14s' }}>
@@ -726,6 +838,12 @@ export default function Dashboard({ analysis, onNewAnalysis }) {
         {/* ══ DEF MODE: Recs swimlane (12) + Scenarios compact (12) ══ */}
         {!isAtk && (
           <>
+            {/* ── Tile 4c-DEF: What-if controls ── */}
+            <div className="md:col-span-12 serai-card p-5 fade-in-up" style={{ animationDelay: '0.19s' }}>
+              <TileHeader label="What If We Add These Defences?" prefix="// 04c" />
+              <WhatIfTile analysisId={id} />
+            </div>
+
             {/* ── Tile 5-DEF: Recommendations swimlane ── */}
             <div className="md:col-span-12 serai-card p-5 fade-in-up"
                  style={{ animationDelay: '0.20s' }}>
