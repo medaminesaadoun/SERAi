@@ -116,6 +116,20 @@ def _mfa_reduction(scopes: list[str]) -> dict[str, float]:
     return red
 
 
+def format_breakdown(breakdown: list[dict]) -> str:
+    """Breakdown as plain-text lines, for LLM prompts (analysis and chat)."""
+    lines = []
+    for b in breakdown:
+        dim = f"[{b['dimension']}] " if b["dimension"] else ""
+        if b["kind"] == "exposure":
+            lines.append(f"- {dim}+{b['value']} {b['label']}")
+        elif b["kind"] == "control":
+            lines.append(f"- {dim}{b['value']}% {b['label']} in place")
+        else:
+            lines.append(f"- {dim}{b['label']}")
+    return "\n".join(lines)
+
+
 def risk_level(score: int) -> str:
     # Same thresholds as the PDF report colours.
     return "CRITICAL" if score >= 75 else "HIGH" if score >= 50 else "MEDIUM" if score >= 25 else "LOW"

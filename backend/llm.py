@@ -7,6 +7,7 @@ import os
 import re
 import httpx
 from models import AnalysisRequest, AnalysisResult
+from scoring import score, format_breakdown
 
 OLLAMA_URL = os.getenv("OLLAMA_HOST", "http://localhost:11434")
 PRIMARY_MODEL = "qwen3.5:4b"
@@ -83,7 +84,16 @@ def _backfill_tactics(data: dict) -> None:
                 )
 
 
+def _finalize(data: dict, request: AnalysisRequest) -> AnalysisResult:
+    """Validate LLM output; scores always come from the rule engine, never the LLM."""
+    _backfill_tactics(data)
+    data.update(score(request))
+    return AnalysisResult(**data)
+
+
 def build_user_prompt(request: AnalysisRequest) -> str:
+    scores = score(request)
+    ds = scores["dimension_scores"]
     employees_text = ""
     for emp in request.people.employees:
         linkedin = "LinkedIn visible" if emp.linkedin_visible else "LinkedIn not found"
@@ -172,15 +182,24 @@ Public GitHub repos: {request.digital_footprint.github_repos or "None found"}
 Pastebin/leak sites: {request.digital_footprint.pastebin_leaks or "None found"}
 Other exposure: {request.digital_footprint.other_exposure or "None"}
 
+== RISK SCORES (computed by SERAi's rule engine; FIXED, copy them exactly) ==
+Global: {scores["global_score"]}/100 ({scores["risk_level"]})
+People {ds["people"]} · Technology {ds["technology"]} · Processes {ds["processes"]} · Digital footprint {ds["digital_footprint"]}
+Why (rules that fired, existing controls, gaps and unknowns):
+{format_breakdown(scores["score_breakdown"])}
+
+Base priority targets, scenarios and recommendations on the strongest exposure lines above.
+Do not recommend a control that is already in place; for a control marked unknown, recommend verifying it.
+
 Respond with ONLY this JSON structure (no markdown, no explanation):
 {{
-  "global_score": <integer 0-100, higher = more exposed/risky>,
-  "risk_level": "<LOW|MEDIUM|HIGH|CRITICAL>",
+  "global_score": {scores["global_score"]},
+  "risk_level": "{scores["risk_level"]}",
   "dimension_scores": {{
-    "people": <integer 0-100>,
-    "technology": <integer 0-100>,
-    "processes": <integer 0-100>,
-    "digital_footprint": <integer 0-100>
+    "people": {ds["people"]},
+    "technology": {ds["technology"]},
+    "processes": {ds["processes"]},
+    "digital_footprint": {ds["digital_footprint"]}
   }},
   "priority_targets": [
     {{
@@ -346,9 +365,7 @@ async def stream_analysis(request: AnalysisRequest, is_cancelled=None):
                     continue
 
         data = extract_json(full_content)
-        _backfill_tactics(data)
-        result = AnalysisResult(**data)
-        yield ("result", result)
+        yield ("result", _finalize(data, request))
 
 
 async def run_analysis(request: AnalysisRequest) -> AnalysisResult:
@@ -381,10 +398,7 @@ async def run_analysis(request: AnalysisRequest) -> AnalysisResult:
                 resp.raise_for_status()
 
                 content = resp.json()["message"]["content"]
-                data = extract_json(content)
-                _backfill_tactics(data)
-                result = AnalysisResult(**data)
-                return result
+                return _finalize(extract_json(content), request)
 
             except Exception as e:
                 last_error = e

@@ -6,6 +6,7 @@ the company form, prior chat history, and a new user question.
 import httpx
 from database import get_chat_history
 from llm import get_available_chat_model, OLLAMA_URL
+from scoring import format_breakdown
 
 
 CHAT_SYSTEM_PROMPT = """You are SERAi Assistant, a senior security consultant embedded in the SERAi
@@ -40,6 +41,8 @@ def build_chat_messages(
     context_block = f"""COMPANY: {company_name}
 GLOBAL SCORE: {analysis_result.get('global_score')}/100 ({analysis_result.get('risk_level')})
 DIMENSION SCORES: People {ds.get('people')} · Technology {ds.get('technology')} · Processes {ds.get('processes')} · Digital Footprint {ds.get('digital_footprint')}
+WHY THIS SCORE (rule engine breakdown):
+{format_breakdown(analysis_result.get('score_breakdown') or []) or 'Not available (analysis made before v2)'}
 
 EXECUTIVE SUMMARY:
 {analysis_result.get('executive_summary', '')}

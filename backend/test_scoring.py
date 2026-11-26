@@ -93,6 +93,25 @@ def test_risk_thresholds():
         ["LOW", "LOW", "MEDIUM", "MEDIUM", "HIGH", "HIGH", "CRITICAL", "CRITICAL"]
 
 
+def test_llm_scores_are_overridden_and_prompt_has_them():
+    from llm import _finalize, build_user_prompt
+    request = req(TUNPAY)
+    prompt = build_user_prompt(request)
+    assert "Global: 86/100 (CRITICAL)" in prompt and "+20 Org chart exposed" in prompt
+    # an LLM that ignores the fixed scores gets overridden
+    fake_llm = {
+        "global_score": 12, "risk_level": "LOW",
+        "dimension_scores": {"people": 1, "technology": 2, "processes": 3, "digital_footprint": 4},
+        "priority_targets": [], "recommendations": [], "executive_summary": "x",
+        "attack_scenarios": [{"title": "CEO BEC", "type": "BEC", "mitre_technique": "T1566",
+                              "description": "d", "likelihood": "HIGH", "impact": "HIGH"}],
+    }
+    result = _finalize(fake_llm, request)
+    assert (result.global_score, result.risk_level) == (86, "CRITICAL")
+    assert result.dimension_scores.processes == 70 and result.score_breakdown
+    assert result.attack_scenarios[0].mitre_tactic  # tactic backfill still runs
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
